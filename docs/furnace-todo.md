@@ -47,3 +47,11 @@ Kept so these can be improved later. Written 05-11-2026, for the work in `src/gf
 - No listening test of any export or import; nothing run on Windows.
 - Windows: the first report was that single instrument export wrote no file; the cause was never found (a failure dialog
   was added). Waiting for a test of a newer Windows build.
+
+## Found while testing `midnightsun.fur` (06-11-2026)
+- A filter in a Furnace instrument is per voice; GrooveGoat's filter is shared by the voices routed to a SID. Fixed for
+  song import by routing only the voices an instrument is played on; two filtered instruments on one SID still share
+  one filter (cutoff and mode), so they can disturb each other.
+- Long slides: now recomputed per row; the result against Furnace's own audio was not verified by ear.
+- A bass line reported as shifted by a few notes was not reproduced: the notes, rows and tempo of the imported song match the
+  module exactly; the cause may be an effect (slide, portamento, arpeggio) or an instrument program. Needs the exact place.
