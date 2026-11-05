@@ -427,12 +427,20 @@ static double sidfreq(int ntsc, int k)
   return 16.3516 * pow(2.0, k / 12.0) * 16777216.0 / clk;
 }
 
+static double sidfreq_f(int ntsc, double k)
+{
+  double clk = ntsc ? 1022727.0 : 985248.0;
+  return 16.3516 * pow(2.0, k / 12.0) * 16777216.0 / clk;
+}
+
 typedef struct
 {
   int slide;                             // 0 none, 1 up, 2 down, 3 tone portamento, 4 vibrato
   int param;                             // the Furnace effect value of it
   int lastnote;                          // semitones above C-0
   int instr;                             // the instrument last written in a pattern
+  double cur, target;                    // the pitch the sound has (semitones above C-0) and the pitch a tone portamento goes to
+  int fins;                              // the Furnace instrument last played, -1 none
   int arp;                               // the arpeggio, 0xXY + 0x100 (0 = none)
   int arpspeed;                          // ticks between the steps
 } CHST;
@@ -449,14 +457,14 @@ static int stblfind(FSONGIMP *imp, int l, int r)
   return imp->stbllen;
 }
 
-static int slideentry(FSONGIMP *imp, int units, int k)
+// A slide of st semitones each tick from the pitch cur (up if dir > 0): in GoatTracker a slide is a fixed step of the
+// frequency, in Furnace a fixed number of semitones, so the step is made for the pitch the slide is at in this row
+static int slidepitchentry(FSONGIMP *imp, double cur, double st, int dir)
 {
-  double st = units / 32.0, gap;
+  double step;
   int speed;
-  if (k < 0) k = 0;
-  if (k > 94) k = 94;
-  gap = sidfreq(imp->ntsc, k + 1) - sidfreq(imp->ntsc, k);
-  speed = (int)(st * gap + 0.5);
+  step = dir > 0 ? sidfreq_f(imp->ntsc, cur + st) - sidfreq_f(imp->ntsc, cur) : sidfreq_f(imp->ntsc, cur) - sidfreq_f(imp->ntsc, cur - st);
+  speed = (int)(step + 0.5);
   if (speed < 1) speed = 1;
   if (speed > 0x7fff) speed = 0x7fff;
   return stblfind(imp, speed >> 8, speed & 255);
@@ -652,7 +660,7 @@ int furnace_songimport(const unsigned char *data, int size, FSONGIMP *imp)
 
   // The patterns
   memset(st, 0, sizeof st);
-  for (c = 0; c < MAX_CHN; c++) { imp->songlen[c] = 0; st[c].lastnote = 48; st[c].arpspeed = m.arpspeed < 1 ? 1 : m.arpspeed; }
+  for (c = 0; c < MAX_CHN; c++) { imp->songlen[c] = 0; st[c].lastnote = 48; st[c].cur = 48; st[c].fins = -1; st[c].arpspeed = m.arpspeed < 1 ? 1 : m.arpspeed; }
   {
     int entry[MAX_CHN][1024];                 // order list index of the first pattern of each sequence entry
     int ei;
@@ -674,17 +682,18 @@ int furnace_songimport(const unsigned char *data, int size, FSONGIMP *imp)
           const FCELL *cell = m.pat[ch][m.orders[ch][seq[ei].order]] ? &m.pat[ch][m.orders[ch][seq[ei].order]][row] : NULL;
           CHST *cs = &st[ch];
           GTCMD best = { 0, 0, -1 };
-          int e, newnote = 0, tonep = 0, explicitmove = 0, arpchanged = 0;
+          int e, newnote = 0, tonep = 0, explicitmove = 0, arpchanged = 0, newk = 0;
           unsigned char *out = rowbuf[ch][row];
 
           if (cell)
           {
             if (cell->note >= 0 && cell->note <= 182)
             {
-              if (cell->note <= 179) { out[0] = gtnote(cell->note, &imp->warnings); cs->lastnote = out[0] - FIRSTNOTE; newnote = 1; }
+              if (cell->note <= 179) { if (cs->fins >= 0 && cs->fins < FSI_MAXINSTR) imp->instrvoices[cs->fins + 1] |= 1 << (ch % 3); out[0] = gtnote(cell->note, &imp->warnings); newk = out[0] - FIRSTNOTE; newnote = 1; }
               else out[0] = KEYOFF;
             }
             if (cell->vol >= 0) imp->warnings |= FSI_W_VOLUME;
+            if (cell->ins >= 0) cs->fins = cell->ins;
             if (cell->ins >= 0 && cell->ins < FSI_MAXINSTR) out[1] = cell->ins + 1;
             else if (cell->ins >= FSI_MAXINSTR) imp->warnings |= FSI_W_INSTR;
             for (e = 0; e < 8; e++)
@@ -741,12 +750,22 @@ int furnace_songimport(const unsigned char *data, int size, FSONGIMP *imp)
             }
           }
           // a new note ends a slide or vibrato, except tone portamento
+          if (newnote && !tonep) { cs->lastnote = newk; cs->cur = newk; }
+          if (newnote && tonep) { cs->target = newk; if (!cs->slide) cs->cur = cs->lastnote; }
           if (newnote && !explicitmove && !tonep) cs->slide = 0;
           if (newnote && tonep) cs->slide = 3;
           if (cs->slide)
           {
             int entryidx = 0;
-            if (cs->slide == 1 || cs->slide == 2 || cs->slide == 3) entryidx = slideentry(imp, cs->param, cs->lastnote);
+            if (cs->slide == 1 || cs->slide == 2 || cs->slide == 3)
+            {
+              double st = cs->param / 32.0, rowticks = alt ? (s1 + s2) / 2.0 : s1;
+              int dir = cs->slide == 1 ? 1 : cs->slide == 2 ? -1 : (cs->target >= cs->cur ? 1 : -1);
+              entryidx = slidepitchentry(imp, cs->cur, st, dir);
+              cs->cur += dir * st * rowticks;
+              if (cs->slide == 3 && ((dir > 0 && cs->cur > cs->target) || (dir < 0 && cs->cur < cs->target))) cs->cur = cs->target;
+              if (cs->cur < -24) cs->cur = -24;
+            }
             else entryidx = vibratoentry(imp, cs->param >> 4, cs->param & 15, cs->lastnote);
             if (entryidx)
             {

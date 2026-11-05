@@ -54,6 +54,7 @@ typedef struct
   int instruments;                       // instruments in the module that can be imported (slot 1 .. instruments)
   int instroffset[FSI_MAXINSTR + 1];     // where the instrument block of slot n is in the module data, 0 if it has none
   int instrsize[FSI_MAXINSTR + 1];
+  int instrvoices[FSI_MAXINSTR + 1];     // the voices (bit 0..2 of the voice in its SID) the instrument is played on
   int warnings;
   int rows;                              // rows of each channel
   unsigned char *module;                 // the module bytes (decompressed), owned by the import: free with fsi_free

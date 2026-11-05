@@ -208,7 +208,7 @@ static int findsame(int tab, const FURNACEIMPORT *imp, int rows)
 // Reads a Furnace C64 instrument file into slot num: the ADSR and first waveform, and the wave, pulse and filter
 // programs as table rows after the rows that are in use. Nothing is changed if the file cannot be read or the rows do
 // not fit. Returns 1 if done; *warnings gets the FIMP_W_ bits.
-static int importinstrument_data(const unsigned char *data, int size, const char *file, int num, int *warnings, char *error, int errsize)
+static int importinstrument_data(const unsigned char *data, int size, const char *file, int num, int voicemask, int *warnings, char *error, int errsize)
 {
   static FURNACEIMPORT imp;
   unsigned char gl[3][300], gr[3][300];
@@ -217,6 +217,15 @@ static int importinstrument_data(const unsigned char *data, int size, const char
   if (r == FIMP_NOTFUI) { snprintf(error, errsize, "That is not a Furnace instrument file (.fui)"); return 0; }
   if (r == FIMP_NOTC64) { snprintf(error, errsize, "That Furnace instrument is for another chip: only C64 instruments can be imported"); return 0; }
   if (r != FIMP_OK) { snprintf(error, errsize, "The Furnace file is damaged"); return 0; }
+  if ((voicemask & 7) && imp.hasfilter)
+  {
+    // the filter of a song instrument routes the voices the instrument is played on, not all three of its SID
+    int n;
+    for (n = 0; n < STEP_MAX; n++)
+      if (imp.fctrl[n] & 7) imp.fctrl[n] = (imp.fctrl[n] & ~7) | (voicemask & 7);
+    if (imp.filter.fvoices & 7) imp.filter.fvoices = (imp.filter.fvoices & ~7) | (voicemask & 7);
+    imp.warnings &= ~FIMP_W_VOICES;
+  }
 
   // the rows go after the rows other instruments use, so the old programs of the slot are freed first; if the
   // new ones do not fit, the snapshot (the one Load Instrument uses when a file does not fit) is put back
@@ -278,7 +287,7 @@ static int importinstrument(const char *file, int num, int *warnings, char *erro
   if (!fp) { snprintf(error, errsize, "Could not open %s", file); return 0; }
   size = (int)fread(data, 1, sizeof data, fp);
   fclose(fp);
-  return importinstrument_data(data, size, file, num, warnings, error, errsize);
+  return importinstrument_data(data, size, file, num, 0, warnings, error, errsize);
 }
 
 #include <dirent.h>
@@ -406,7 +415,7 @@ int furnaceimportsong_from(const char *path, char *msg, int msgsize, int *warnin
     static unsigned char fui[FURNACE_MAXFILE * 8];
     int w = 0, size2 = furnace_songinstrument(&imp, slot, fui, sizeof fui);
     if (!size2) { if (imp.instroffset[slot]) { (*skipped)++; } continue; }
-    if (!importinstrument_data(fui, size2, "", slot, &w, error, sizeof error))
+    if (!importinstrument_data(fui, size2, "", slot, imp.instrvoices[slot], &w, error, sizeof error))
     {
       (*skipped)++;
       if (firstfail) { snprintf(first, sizeof first, "instrument %d: %s", slot, error); firstfail = 0; }
