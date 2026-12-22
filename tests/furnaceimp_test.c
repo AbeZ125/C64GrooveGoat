@@ -75,15 +75,18 @@ static void handmade(void)
   header(&f, 3); p8(&f, '6'); p8(&f, '4'); p16(&f, 9); p8(&f, 1);
   CHECK(furnace_import(f.b, f.n, &imp) == FIMP_BAD);
   header(&f, 3); CHECK(furnace_import(f.b, f.n, &imp) == FIMP_OK);   // an empty file is a plain instrument
-  CHECK(!imp.haswave && !imp.haspulse && !imp.hasfilter);
+  CHECK(!imp.haspulse && !imp.hasfilter);
+  // no wave macro still gives a wave program: the playroutine sets the pitch of a note there
+  CHECK(imp.haswave && imp.wave.n == 1 && imp.wave.loop == 0 && imp.wave.wave[0] == imp.firstwave && imp.wave.note[0] == 0);
 
-  // plain pulse instrument: ADSR, no programs
+  // plain pulse instrument: ADSR, no pulse or filter programs, the one-step wave program
   header(&f, 3);
   p8(&f, 'N'); p8(&f, 'A'); p16(&f, 5); memcpy(f.b + f.n, "Lead", 5); f.n += 5;
   c64(&f, 0x80 | 4, 0, 0x2a, 0xf4, 0x800, 0);
   r = furnace_import(f.b, f.n, &imp);
   CHECK(r == FIMP_OK && !strcmp(imp.name, "Lead") && imp.ad == 0x2a && imp.sr == 0xf4);
-  CHECK(imp.firstwave == 0x41 && !imp.haswave && !imp.haspulse && !imp.hasfilter && imp.warnings == 0);
+  CHECK(imp.firstwave == 0x41 && !imp.haspulse && !imp.hasfilter && imp.warnings == 0);
+  CHECK(imp.haswave && imp.wave.n == 1 && imp.wave.wave[0] == 0x41 && imp.wave.note[0] == 0);
 
   // ring and sync from the settings
   header(&f, 3); c64(&f, 0x80 | 2, 0xc0, 0x00, 0xf0, 0x800, 0);

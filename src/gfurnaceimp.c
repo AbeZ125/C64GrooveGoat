@@ -244,6 +244,16 @@ int furnace_import(const unsigned char *data, int size, FURNACEIMPORT *out)
       }
     }
   }
+  if (!out->haswave)
+  {
+    // The playroutine sets the pitch of a note in the wavetable: an instrument without a program plays at frequency 0,
+    // which is silence. The smallest program: the first waveform on the note itself, then the end.
+    out->haswave = 1;
+    out->wave.n = 1;
+    out->wave.loop = 0;
+    out->wave.wave[0] = out->firstwave;
+    out->wave.note[0] = 0;
+  }
 
   // ---- pulse width ------------------------------------------------------------------------------------------------
   step_default(&out->pulse, STEP_PULSE);
