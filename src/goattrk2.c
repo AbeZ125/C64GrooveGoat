@@ -26,6 +26,7 @@
 #endif
 
 #include "goattrk2.h"
+#include "gfurnacesongimp.h"
 #include "gmidi.h"
 #include "gvoices.h"
 #include "gexport.h"
@@ -433,7 +434,21 @@ int main(int argc, char **argv)
     absolutepath(rendername);
     initchannels();
     clearsong(1, 1, 1, 1, 1);
-    if (strlen(songfilename))
+    if (strlen(songfilename) > 4 && !strcasecmp(songfilename + strlen(songfilename) - 4, ".fur"))
+    {
+      // A Furnace module: imported the way "Import song (.fur)" in the Furnace dialog does
+      char fmsg[400], fwarn[400];
+      int fw = 0, fs = 0;
+      if (!furnaceimportsong_from(songfilename, fmsg, sizeof fmsg, &fw, &fs))
+      {
+        fprintf(stderr, "error: %s\n", fmsg);
+        return EXIT_FAILURE;
+      }
+      printf("%s\n", fmsg);
+      furnace_songimportwarningtext(fwarn, sizeof fwarn, fw);
+      if (fwarn[0]) printf("Not carried over: %s\n", fwarn);
+    }
+    else if (strlen(songfilename))
     {
       loadsong();
       if (!strncmp(statusmessage, "Could not", 9))

@@ -2629,6 +2629,12 @@ int commandlineexport(const char *outname, int format, int base)
   es.format = format;
   es.base = base;
   es.zp = zeropageadr;
+  // The same limit as the export dialog: the ghost registers need 27 bytes from the zeropage address
+  if ((playerversion & PLAYER_ZPGHOSTREGS) && (es.zp > 0xe5)) es.zp = 0xe5;
+  if (es.zp < 0x02) es.zp = 0x02;
+  if (playerversion & PLAYER_ZPGHOSTREGS)
+    fprintf(stderr, "warning: the playroutine option 'ghost registers in zeropage' (128) is on: the music is written to "
+      "$%02X-$%02X, not to the SID, so it plays silent unless your own code copies it (--options= changes it)\n", es.zp, es.zp + 26);
   if (numsids == 1)
     es.addr[0] = (format == EXP_SID) ? 0xd400 : sidaddress;
   else if (format == EXP_SID)
