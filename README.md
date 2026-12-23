@@ -115,6 +115,7 @@ in `src/codecs` and built with the program.
     groovegoat song.ggt --export=song.sid
     groovegoat song.ggt --export=song.prg --format=prg
     groovegoat song.fur --export=song.sid
+    groovegoat song.fur --export=song.swm     (a SID-Wizard tune, to edit on a C64)
     groovegoat song.sng --render=song.mp3
     groovegoat song.ggt --render=song.mp4
     groovegoat song.sng --render=song.wav --stems

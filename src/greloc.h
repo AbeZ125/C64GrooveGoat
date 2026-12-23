@@ -4,6 +4,7 @@
 #define FORMAT_SID 0
 #define FORMAT_PRG 1
 #define FORMAT_BIN 2
+#define FORMAT_SWIZ 3
 
 #define PLAYER_BUFFERED 8
 #define PLAYER_SOUNDEFFECTS 16
@@ -40,10 +41,14 @@ extern int tableerror;
 #define EXP_PRGPLAYER 1
 #define EXP_PRG 2
 #define EXP_BIN 3
+#define EXP_SWIZ 4         // a SID-Wizard tune (.swm / .sws), see gsidwiz.h
+#define EXP_FORMATS 5
 
 void relocator(void);
 unsigned sidaddr_export(int s);
 int commandlineexport(const char *outname, int format, int base);
+// The song in memory as a SID-Wizard tune (.swm / .sws). Returns the size, 0 on failure (msg says why).
+int sidwizard_to(const char *path, char *msg, int msgsize, int *warnings);
 int testoverlap(int area1start, int area1size, int area2start, int area2size);
 int packpattern(unsigned char *dest, unsigned char *src, int rows);
 unsigned char swapnybbles(unsigned char n);

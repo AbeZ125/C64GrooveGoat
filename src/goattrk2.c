@@ -27,6 +27,7 @@
 
 #include "goattrk2.h"
 #include "gfurnacesongimp.h"
+#include "gsidwiz.h"
 #include "gmidi.h"
 #include "gvoices.h"
 #include "gexport.h"
@@ -146,7 +147,7 @@ static char *usage[] = {
   "-W   Write sound output to a file SIDAUDIO.RAW",
   "-?   Show this info again",
   "--export=FILE      Export the song given on the command line and exit",
-  "--format=FMT       Export format: sid (default), prg (runnable), prgmusic, bin",
+  "--format=FMT       Export format: sid (default), prg (runnable), prgmusic, bin, sidwizard (.swm/.sws)",
   "--address=XXXX     Player address for the export (hex)",
   "--piano=0|1        Runnable PRG: without / with the piano keyboard",
   "--render=FILE      Render the song to FILE.wav, FILE.mp3 or FILE.mp4 (video) and exit",
@@ -246,6 +247,7 @@ int main(int argc, char **argv)
           else if (!strcmp(f, "prg")) exportformat = EXP_PRGPLAYER;
           else if (!strcmp(f, "prgmusic")) exportformat = EXP_PRG;
           else if (!strcmp(f, "bin")) exportformat = EXP_BIN;
+          else if (!strcmp(f, "swm") || !strcmp(f, "sws") || !strcmp(f, "sidwizard")) exportformat = EXP_SWIZ;
           break;
         }
         if (!strncmp(argv[c], "--address=", 10))
@@ -385,7 +387,7 @@ int main(int argc, char **argv)
   if (editorInfo.optimizerealtime > 1) editorInfo.optimizerealtime = 1;
   if (residdelay > 63) residdelay = 63;
   if (customclockrate < 100) customclockrate = 0;
-  if (fileformat > FORMAT_BIN) fileformat = FORMAT_SID;
+  if (fileformat > FORMAT_SWIZ) fileformat = FORMAT_SID;
   themesetting &= 1;
   if (stereomode > 4) stereomode = 1;
   if (mastervolume > 100) mastervolume = 100;
@@ -515,6 +517,30 @@ int main(int argc, char **argv)
     }
     if (rendername[0])
       return commandlinerender(rendername, rendersubtune, renderseconds, renderstems, renderfade, rendermono, renderbitrate) ? EXIT_SUCCESS : EXIT_FAILURE;
+    {
+      // A SID-Wizard tune: by --format=sidwizard or by the extension of the file
+      int len = strlen(exportname);
+      if ((exportformat == EXP_SWIZ) ||
+          ((len > 4) && (!strcasecmp(exportname + len - 4, ".swm") || !strcasecmp(exportname + len - 4, ".sws"))))
+      {
+        char smsg[300];
+        int sw = 0;
+        ok = sidwizard_to(exportname, smsg, sizeof smsg, &sw);
+        if (!ok)
+        {
+          fprintf(stderr, "error: %s\n", smsg);
+          return EXIT_FAILURE;
+        }
+        printf("%s\n", smsg);
+        if (sw)
+        {
+          char wt[400];
+          sidwizard_warningtext(wt, sizeof wt, sw);
+          printf("Not carried over the same way: %s\n", wt);
+        }
+        return EXIT_SUCCESS;
+      }
+    }
     ok = commandlineexport(exportname, exportformat, exportbase ? (int)(exportbase & 0xff00) : playeradr);
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;
   }

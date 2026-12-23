@@ -1269,7 +1269,7 @@ C64 GrooveGoat can export your song for C64 players and emulators (SID file, run
 music data for your own programs) and as audio or video files for everybody else (WAV, MP3,
 MP4). All exports use the song exactly as it is in the editor; nothing is changed.
 
-## Export dialog (SID, PRG, BIN)
+## Export dialog (SID, PRG, BIN, SID-Wizard)
 
 The SID and PRG buttons (toolbar) and F9 open the export dialog:
 
@@ -1286,6 +1286,18 @@ After packing, the sizes of the parts are shown, then you choose the file name.
 
 The packer removes unused patterns, instruments and table rows, duplicate table parts and all
 playroutine code that the song does not need.
+
+## SID-Wizard tunes
+
+The fifth format, "SID-Wizard tune", writes the song for SID-Wizard 1.9x, a tracker that runs on the
+C64 itself (by Hermit; the conversion follows sng2swm by Conrad/Samar and Hermit). A song with 3
+channels becomes a .swm file for SID-Wizard (1 SID), one with 6 channels a .sws file for the 2SID
+editor. On the C64, load SID-Wizard, press F8 and load the tune from the disk.
+
+The wave, pulse and filter tables move into the instruments, and table pointer commands 8xx, 9xx
+and Axx become SID-Wizard's 09, 0A and 0B. SID-Wizard's editor takes 100 patterns of 250 bytes,
+36 instruments of 128 bytes and orderlists of 126 entries. A song beyond that is refused or cut
+short; the status line lists what did not carry over the same way.
 
 ## SID files
 
@@ -1515,10 +1527,11 @@ Export and rendering without opening a window:
     groovegoat song.sng --export=song.sid
     groovegoat song.ggt --export=song.prg --format=prg --address=1000
     groovegoat song.fur --export=song.sid      (a Furnace C64 module, imported as in the Furnace dialog)
+    groovegoat song.sng --export=song.swm      (a SID-Wizard tune: .swm for 1 SID, .sws for 2)
     groovegoat song.sng --render=song.mp3
 
 |  --export=FILE      Export the song and exit
-|  --format=FMT       sid (default), prg (runnable), prgmusic, bin
+|  --format=FMT       sid (default), prg (runnable), prgmusic, bin, swm (SID-Wizard)
 |  --address=XXXX     Player address (hex)
 |  --piano=0|1        Runnable PRG: without / with the piano keyboard (default: the setting of
 |                     the export dialog)

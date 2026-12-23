@@ -18,6 +18,7 @@
 #include "membuf.h"
 #include "parse.h"
 #include "gres.h"
+#include "gsidwiz.h"
 
 char *playeroptname[] =
 {
@@ -1998,11 +1999,12 @@ static int buildprgfrontend(EXPORTSETTINGS *es, PACKRESULT *res, unsigned char *
 // Export dialog
 // ---------------------------------------------------------------------------
 
-static const char *formatnames[4] = {
+static const char *formatnames[EXP_FORMATS] = {
   "SID file (for SID players & emulators)",
   "PRG - runnable, with GrooveGoat player screen",
   "PRG - music data + playroutine only",
-  "BIN - raw binary (no load address)"};
+  "BIN - raw binary (no load address)",
+  "SID-Wizard tune - edit it on the C64 itself"};
 
 static void zpdescription(char *buf, int zp)
 {
@@ -2083,6 +2085,16 @@ static int exportdialog(EXPORTSETTINGS *es)
     // 7 piano keyboard (runnable PRG), 10+ options, 30 export, 31 cancel
     numrows = 0;
     rows[numrows++] = 0;
+    if (es->format == EXP_SWIZ)
+    {
+      // A SID-Wizard tune has no player of ours: no address, zeropage or playroutine options
+      rows[numrows++] = 30;
+      rows[numrows++] = 31;
+      if (first) { sel = numrows - 2; first = 0; }
+      if (sel >= numrows) sel = numrows - 1;
+      if (sel < 0) sel = 0;
+      goto rowsdone;
+    }
     rows[numrows++] = 1;
     rows[numrows++] = 2;
     if (numsids == 1)
@@ -2117,6 +2129,7 @@ static int exportdialog(EXPORTSETTINGS *es)
     }
     if (sel >= numrows) sel = numrows - 1;
     if (sel < 0) sel = 0;
+    rowsdone:
 
     // Compute the addresses that will be used
     if (es->format == EXP_SID)
@@ -2227,7 +2240,7 @@ static int exportdialog(EXPORTSETTINGS *es)
     sprintf(buf, "%d x %s, %s, %s", numsids, editorInfo.sidmodel ? "8580" : "6581", editorInfo.ntsc ? "NTSC" : "PAL",
       editorInfo.multiplier ? (editorInfo.multiplier == 1 ? "1x speed" : "multispeed") : "25Hz");
     printtext(x0 + 21, y0 + 9, MKCOL(8, C_PANEL), buf);
-    if (numsids > 1)
+    if ((numsids > 1) && (es->format != EXP_SWIZ))
     {
       int ghost = !directlayout(addrs, numsids);
       sprintf(buf, "%s", ghost ? "Register buffer (any address layout, +1 frame latency)" : "Direct register writes (SIDs are $20 apart)");
@@ -2243,12 +2256,23 @@ static int exportdialog(EXPORTSETTINGS *es)
       if (!addrok)
         printtext(x0 + 3, y0 + 12, MKCOL(12, C_PANEL), "This layout cannot hold this many SIDs - choose another one.");
     }
+    if (es->format == EXP_SWIZ)
+    {
+      const char *ext = sidwizard_extension(numchannels);
+      printtext(x0 + 3, y0 + 4, MKCOL(14, C_PANEL), "File format:");
+      printtext(x0 + 21, y0 + 4, MKCOL(8, C_PANEL), ext ? (numchannels == 3 ? ".swm, for SID-Wizard (1 SID)" : ".sws, for SID-Wizard-2SID (2 SIDs)")
+                                                        : "SID-Wizard plays 1 or 2 SIDs: set SIDs to 1 or 2 first");
+      printtext(x0 + 3, y0 + 5, MKCOL(14, C_PANEL), "On a C64:");
+      printtext(x0 + 21, y0 + 5, MKCOL(8, C_PANEL), "load SID-Wizard (csdb.dk, release 262561), F8, load the tune");
+      printtext(x0 + 3, y0 + 6, MKCOL(14, C_PANEL), "Limits:");
+      printtext(x0 + 21, y0 + 6, MKCOL(8, C_PANEL), "100 patterns, 36 instruments, 8 subtunes");
+    }
     if (es->format == EXP_PRGPLAYER)
     {
       printtext(x0 + 3, y0 + 11, MKCOL(14, C_PANEL), "Start on a C64:");
       printtext(x0 + 21, y0 + 11, MKCOL(8, C_PANEL), "LOAD\"NAME\",8,1 then RUN - shows song info & play time");
     }
-    printtext(x0 + 3, y0 + 13, MKCOL(14, C_PANEL), "Playroutine options:");
+    if (es->format != EXP_SWIZ) printtext(x0 + 3, y0 + 13, MKCOL(14, C_PANEL), "Playroutine options:");
     printtext(x0 + 3, y0 + h - 4, MKCOL(3, C_PANEL), "UP/DOWN select, LEFT/RIGHT/SPACE change, ENTER edit/export, ESC cancel");
 
     fliptoscreen();
@@ -2298,8 +2322,8 @@ static int exportdialog(EXPORTSETTINGS *es)
         if (r == 0)
         {
           es->format += dir;
-          if (es->format < 0) es->format = 3;
-          if (es->format > 3) es->format = 0;
+          if (es->format < 0) es->format = EXP_FORMATS - 1;
+          if (es->format >= EXP_FORMATS) es->format = 0;
         }
         else if (r == 1)
         {
@@ -2435,6 +2459,131 @@ static int exportdialog(EXPORTSETTINGS *es)
   }
 }
 
+// ---------------------------------------------------------------------------
+// SID-Wizard tune (the conversion itself is in gsidwiz.c)
+// ---------------------------------------------------------------------------
+
+int sidwizard_to(const char *path, char *msg, int msgsize, int *warnings)
+{
+  static SWIZIN in;
+  static SWIZINFO info;
+  char file[MAX_PATHNAME];
+  const char *original;
+  unsigned char *buf;
+  FILE *f;
+  int c, size, highest = 0, len;
+
+  if (warnings) *warnings = 0;
+  if (!sidwizard_extension(numchannels))
+  {
+    snprintf(msg, msgsize, "SID-Wizard plays 1 or 2 SIDs; this song uses %d", numsids);
+    return 0;
+  }
+  // The editor for one SID loads .swm, the one for two SIDs .sws: a name ending in the other one is corrected
+  snprintf(file, sizeof file, "%s", path);
+  len = (int)strlen(file);
+  if (len > 4 && (!strcasecmp(file + len - 4, ".swm") || !strcasecmp(file + len - 4, ".sws")))
+    memcpy(file + len - 4, sidwizard_extension(numchannels), 4);
+  original = path;
+  path = file;
+  buf = (unsigned char *)malloc(SWIZ_MAXFILE);
+  if (!buf) { snprintf(msg, msgsize, "Out of memory"); return 0; }
+  countpatternlengths();
+  for (c = 1; c < MAX_INSTR; c++)
+  {
+    // The same test as saving a song: an instrument is in use if anything in it is set
+    if (instr[c].ad || instr[c].sr || instr[c].ptr[0] || instr[c].ptr[1] || instr[c].ptr[2] || instr[c].vibdelay || instr[c].ptr[3])
+      highest = c;
+  }
+  memset(&in, 0, sizeof in);
+  in.order = (const unsigned char (*)[MAX_CHN][MAX_SONGLEN+2])songorder;
+  in.songlen = (const int (*)[MAX_CHN])songlen;
+  in.songs = countsongs();
+  in.channels = numchannels;
+  in.pattern = (const unsigned char (*)[MAX_PATTROWS*4+4])pattern;
+  in.pattlen = pattlen;
+  in.patterns = highestusedpattern + 1;
+  in.instr = instr;
+  in.instruments = highest;
+  in.ltable = &ltable[0][0];
+  in.rtable = &rtable[0][0];
+  in.multiplier = editorInfo.multiplier;
+  in.adparam = editorInfo.adparam;
+  in.name = songname;
+  in.author = authorname;
+  size = sidwizard_song(buf, SWIZ_MAXFILE, &in, &info);
+  if (!size)
+  {
+    snprintf(msg, msgsize, "%s", info.error[0] ? info.error : "The song could not be converted");
+    free(buf);
+    return 0;
+  }
+  f = fopen(path, "wb");
+  if (!f || fwrite(buf, 1, size, f) != (size_t)size)
+  {
+    snprintf(msg, msgsize, "Could not write %s", path);
+    if (f) fclose(f);
+    free(buf);
+    return 0;
+  }
+  fclose(f);
+  free(buf);
+  if (warnings) *warnings = info.warnings;
+  snprintf(msg, msgsize, "SID-Wizard tune: %d subtune%s, %d patterns, %d instruments, %d bytes", info.songs, info.songs == 1 ? "" : "s",
+           info.patterns, info.instruments, size);
+  if (strcmp(file, original))
+    snprintf(msg + strlen(msg), msgsize > (int)strlen(msg) ? msgsize - strlen(msg) : 0, " (saved as %s)", file);
+  return size;
+}
+
+// The export dialog chose a SID-Wizard tune: ask for the file name and write it
+static int exportsidwizard(void)
+{
+  char name[MAX_FILENAME], filter[MAX_FILENAME], msg[300], wt[300];
+  const char *ext = sidwizard_extension(numchannels);
+  int c, warnings = 0;
+
+  if (!ext)
+  {
+    const char *l[1] = {"SID-Wizard plays 1 or 2 SIDs: set SIDs to 1 or 2 for this export."};
+    dlg_message("Export", l, 1);
+    return 0;
+  }
+  // The name of the loaded song, lower case (SID-Wizard's file dialog shows lower case on the C64), at most 12
+  // characters before the extension (the C64 has 16 for the whole name)
+  {
+    const char *base = loadedsongfilename, *p;
+    for (p = loadedsongfilename; *p; p++) if ((*p == '/') || (*p == '\\')) base = p + 1;
+    memset(name, 0, sizeof name);
+    for (c = 0; base[c] && c < 12; c++)
+    {
+      if (base[c] == '.') break;
+      name[c] = tolower((unsigned char)base[c]);
+    }
+  }
+  if (!name[0]) strcpy(name, "tune");
+  strcat(name, ext);
+  sprintf(filter, "*%s", ext);
+  if (!fileselector(name, packedpath, filter, "SAVE SID-WIZARD TUNE", 3)) return 0;
+  if (!strchr(name, '.')) strcat(name, ext);
+  if (!sidwizard_to(name, msg, sizeof msg, &warnings))
+  {
+    const char *l[2];
+    l[0] = "The tune could not be exported:";
+    l[1] = msg;
+    dlg_message("Export", l, 2);
+    return 0;
+  }
+  fileformat = FORMAT_SWIZ;
+  if (warnings)
+  {
+    sidwizard_warningtext(wt, sizeof wt, warnings);
+    snprintf(statusmessage, sizeof statusmessage, "Exported %s. Not carried over the same way: %s", name, wt);
+  }
+  else snprintf(statusmessage, sizeof statusmessage, "Exported %s (%s)", name, msg);
+  return 1;
+}
+
 static int doexport(int format)
 {
   EXPORTSETTINGS es;
@@ -2464,6 +2613,7 @@ static int doexport(int format)
   }
 
   if (!exportdialog(&es)) return 0;
+  if (es.format == EXP_SWIZ) return exportsidwizard();
   playeradr = es.base;
   zeropageadr = es.zp;
   for (c = 0; c < numsids; c++) exportaddr[c] = es.addr[c];
@@ -2593,6 +2743,7 @@ void relocator(void)
   int format = EXP_SID;
   if (fileformat == FORMAT_PRG) format = prgfrontend ? EXP_PRGPLAYER : EXP_PRG;
   if (fileformat == FORMAT_BIN) format = EXP_BIN;
+  if (fileformat == FORMAT_SWIZ) format = EXP_SWIZ;
   doexport(format);
   printmainscreen();
   key = 0;
