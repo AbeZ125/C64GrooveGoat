@@ -1299,6 +1299,10 @@ and Axx become SID-Wizard's 09, 0A and 0B. SID-Wizard's editor takes 100 pattern
 36 instruments of 128 bytes and orderlists of 126 entries. A song beyond that is refused or cut
 short; the status line lists what did not carry over the same way.
 
+An instrument file (.ins) exported to a name ending in .swi becomes a SID-Wizard instrument; load
+it in SID-Wizard from the F8 menu. tools/swi-disks.sh writes the whole instrument library this
+way onto D64 disks, one or more per category (144 instruments a disk).
+
 ## SID files
 
 C64 GrooveGoat writes PSID files as specified by the High Voltage SID Collection:
@@ -1528,6 +1532,7 @@ Export and rendering without opening a window:
     groovegoat song.ggt --export=song.prg --format=prg --address=1000
     groovegoat song.fur --export=song.sid      (a Furnace C64 module, imported as in the Furnace dialog)
     groovegoat song.sng --export=song.swm      (a SID-Wizard tune: .swm for 1 SID, .sws for 2)
+    groovegoat bass.ins --export=bass.swi      (an instrument as a SID-Wizard instrument)
     groovegoat song.sng --render=song.mp3
 
 |  --export=FILE      Export the song and exit

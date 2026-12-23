@@ -2536,6 +2536,42 @@ int sidwizard_to(const char *path, char *msg, int msgsize, int *warnings)
   return size;
 }
 
+// Writes instrument ins as a SID-Wizard instrument file (.swi)
+int sidwizard_instrument_to(const char *path, int ins, char *msg, int msgsize, int *warnings)
+{
+  static SWIZIN in;
+  SWIZINFO info;
+  unsigned char buf[512];
+  FILE *f;
+  int size;
+  if (warnings) *warnings = 0;
+  memset(&in, 0, sizeof in);
+  in.channels = 3;
+  in.instr = instr;
+  in.instruments = ins;
+  in.ltable = &ltable[0][0];
+  in.rtable = &rtable[0][0];
+  in.multiplier = editorInfo.multiplier;
+  in.adparam = editorInfo.adparam;
+  size = sidwizard_instrument(buf, sizeof buf, &in, ins, &info);
+  if (!size)
+  {
+    snprintf(msg, msgsize, "%s", info.error);
+    return 0;
+  }
+  f = fopen(path, "wb");
+  if (!f || fwrite(buf, 1, size, f) != (size_t)size)
+  {
+    snprintf(msg, msgsize, "Could not write %s", path);
+    if (f) fclose(f);
+    return 0;
+  }
+  fclose(f);
+  if (warnings) *warnings = info.warnings;
+  snprintf(msg, msgsize, "SID-Wizard instrument: %d bytes", size);
+  return size;
+}
+
 // The export dialog chose a SID-Wizard tune: ask for the file name and write it
 static int exportsidwizard(void)
 {

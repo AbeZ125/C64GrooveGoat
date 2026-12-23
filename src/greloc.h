@@ -49,6 +49,7 @@ unsigned sidaddr_export(int s);
 int commandlineexport(const char *outname, int format, int base);
 // The song in memory as a SID-Wizard tune (.swm / .sws). Returns the size, 0 on failure (msg says why).
 int sidwizard_to(const char *path, char *msg, int msgsize, int *warnings);
+int sidwizard_instrument_to(const char *path, int ins, char *msg, int msgsize, int *warnings);
 int testoverlap(int area1start, int area1size, int area2start, int area2size);
 int packpattern(unsigned char *dest, unsigned char *src, int rows);
 unsigned char swapnybbles(unsigned char n);

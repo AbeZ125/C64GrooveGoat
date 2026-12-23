@@ -450,6 +450,13 @@ int main(int argc, char **argv)
       furnace_songimportwarningtext(fwarn, sizeof fwarn, fw);
       if (fwarn[0]) printf("Not carried over: %s\n", fwarn);
     }
+    else if (strlen(songfilename) > 4 && !strcasecmp(songfilename + strlen(songfilename) - 4, ".ins"))
+    {
+      // An instrument: loaded into instrument 1 of an empty song
+      strncpy(instrfilename, songfilename, MAX_FILENAME - 1);
+      editorInfo.einum = 1;
+      loadinstrument();
+    }
     else if (strlen(songfilename))
     {
       loadsong();
@@ -520,6 +527,26 @@ int main(int argc, char **argv)
     {
       // A SID-Wizard tune: by --format=sidwizard or by the extension of the file
       int len = strlen(exportname);
+      if ((len > 4) && !strcasecmp(exportname + len - 4, ".swi"))
+      {
+        // A SID-Wizard instrument: instrument 1 (an .ins file is loaded there)
+        char smsg[300];
+        int sw = 0;
+        ok = sidwizard_instrument_to(exportname, 1, smsg, sizeof smsg, &sw);
+        if (!ok)
+        {
+          fprintf(stderr, "error: %s\n", smsg);
+          return EXIT_FAILURE;
+        }
+        printf("%s\n", smsg);
+        if (sw)
+        {
+          char wt[400];
+          sidwizard_warningtext(wt, sizeof wt, sw);
+          printf("Not carried over the same way: %s\n", wt);
+        }
+        return EXIT_SUCCESS;
+      }
       if ((exportformat == EXP_SWIZ) ||
           ((len > 4) && (!strcasecmp(exportname + len - 4, ".swm") || !strcasecmp(exportname + len - 4, ".sws"))))
       {

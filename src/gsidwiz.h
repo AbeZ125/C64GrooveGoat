@@ -69,6 +69,7 @@ typedef struct
 int sidwizard_song(unsigned char *out, int outsize, const SWIZIN *in, SWIZINFO *info);
 
 // A plain language list of the warnings, "" if there are none
+int sidwizard_instrument(unsigned char *out, int outsize, const SWIZIN *in, int ins, SWIZINFO *info);
 void sidwizard_warningtext(char *buf, int size, int warnings);
 
 // The extension the file needs for this many channels: ".swm", ".sws", or NULL if SID-Wizard has no format for it

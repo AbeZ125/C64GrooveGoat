@@ -597,6 +597,38 @@ int sidwizard_song(unsigned char *out, int outsize, const SWIZIN *in, SWIZINFO *
   return n;
 }
 
+// One instrument as a SID-Wizard instrument file (.swi): the editor's load address, the instrument as in a tune
+// (parameters, tables with the size in place of the last end marker) and its name
+int sidwizard_instrument(unsigned char *out, int outsize, const SWIZIN *in, int ins, SWIZINFO *info)
+{
+  SWINS *si = &swins[ins];
+  int n = 0;
+  memset(info, 0, sizeof *info);
+  src = in;
+  warn = 0;
+  if (ins < 1 || ins >= MAX_INSTR || outsize < 2 + SWIZ_MAXINSTRSIZE + SW_NAMESIZE)
+  {
+    snprintf(info->error, sizeof info->error, "internal: no such instrument");
+    return 0;
+  }
+  memset(wanted, 0, sizeof wanted);
+  memset(rowof, 0xff, sizeof rowof);
+  convertinstrument(ins);
+  out[n++] = 0xa1;                       // where the editor loads it (its screen buffer)
+  out[n++] = 0x04;
+  memcpy(out + n, si->p, SW_PARAMSIZE);
+  n += SW_PARAMSIZE;
+  memcpy(out + n, si->t, si->tlen);
+  n += si->tlen;
+  out[n - 1] = SW_PARAMSIZE + si->tlen - 1;
+  memcpy(out + n, si->name, SW_NAMESIZE);
+  n += SW_NAMESIZE;
+  info->size = n;
+  info->warnings = warn;
+  info->instruments = 1;
+  return n;
+}
+
 void sidwizard_warningtext(char *buf, int size, int warnings)
 {
   static const char *text[] = {
