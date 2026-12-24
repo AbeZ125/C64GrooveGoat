@@ -16,8 +16,9 @@ env:
   SDL_SHA256: 83a5d74012311edc3c0d40ea6faecbe57ad692aa033fa5dc273cc937e3938ff2
   # The instrument library (SIDGen, more than 5000 instruments) is not part of the source code; it is taken from the
   # release package of the original project and put next to the program.
-  UPSTREAM_ZIP_URL: https://github.com/IT-DUMMKOPFEN/C64GrooveGoat/releases/download/v0.2b/C64-GrooveGoat-0.2b-Windows-x64.zip
-  UPSTREAM_ZIP_SHA256: 67375885a00552d96c656de13ab16b02adc086d1b41c6e98713dc9d57c04bfce
+  UPSTREAM_ZIP_URL: https://github.com/IT-DUMMKOPFEN/C64GrooveGoat/releases/download/v1.4.3/C64-GrooveGoat-1.4.3-Windows-x64.zip
+  UPSTREAM_ZIP_SHA256: 2fced8e49982e6c164a123e671921637e2106266368b4e9bface3ec046800718
+  UPSTREAM_DIR: C64-GrooveGoat-1.4.3-Windows-x64 # (v0.2b, used before, was removed upstream)
 
 jobs:
   windows:
@@ -49,7 +50,7 @@ jobs:
         run: |
           curl -sSfL -o upstream.zip "$UPSTREAM_ZIP_URL"
           echo "$UPSTREAM_ZIP_SHA256  upstream.zip" | sha256sum -c -
-          unzip -q upstream.zip 'C64-GrooveGoat-0.2b-Windows-x64/instruments/*' -d upstream
+          unzip -q upstream.zip "$UPSTREAM_DIR/instruments/*" -d upstream
 
       - name: Package
         run: |
@@ -58,7 +59,7 @@ jobs:
           mkdir -p "$D"
           "$T/llvm-mingw-20261020-ucrt-ubuntu-22.04-x86_64/bin/llvm-strip" -o "$D/GrooveGoat.exe" build/win/GrooveGoat.exe
           cp -r examples "$D/"
-          cp -r upstream/C64-GrooveGoat-0.2b-Windows-x64/instruments "$D/"
+          cp -r "upstream/$UPSTREAM_DIR/instruments" "$D/"
           sed 's/$/\r/' docs/manual.txt > "$D/Manual.txt"
           sed 's/$/\r/' docs/credits.txt > "$D/CREDITS.txt"
           sed 's/$/\r/' copying > "$D/COPYING.txt"
