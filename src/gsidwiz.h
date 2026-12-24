@@ -18,10 +18,10 @@
 
 #include "gcommon.h"
 
-// The limits of SID-Wizard's editor (SWM-spec.src of SID-Wizard 1.97)
-#define SWIZ_MAXSUBTUNES 8
-#define SWIZ_MAXPATTERNS 100
-#define SWIZ_MAXINSTR 36
+// The limits of the SWGG editor (SID-Wizard-GG sources/SWM-spec.src; stock SID-Wizard 1.97 in brackets)
+#define SWIZ_MAXSUBTUNES 2               // the SWGG editor (stock SID-Wizard: 8)
+#define SWIZ_MAXPATTERNS 86              // the SWGG editor (stock SID-Wizard: 100)
+#define SWIZ_MAXINSTR 20                 // the SWGG editor (stock SID-Wizard: 36)
 #define SWIZ_MAXSEQ 126                  // entries of a track's orderlist (sequence)
 #define SWIZ_MAXINSTRSIZE 128            // bytes of one instrument: parameters, tables (without the name)
 #define SWIZ_MAXPATTSIZE 250             // bytes of one packed pattern
